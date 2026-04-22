@@ -1,0 +1,53 @@
+# Career Sites Template
+# Copy this list into your Google Doc (one URL per line, no # comments)
+# Remove companies you don't want to track.
+# Add any new Greenhouse / Lever / Workday URLs in the same format.
+
+# ── FINTECH / PAYMENTS ──────────────────────────────────────────────
+https://boards.greenhouse.io/stripe
+https://boards.greenhouse.io/brex
+https://boards.greenhouse.io/ramp
+https://boards.greenhouse.io/plaid
+https://boards.greenhouse.io/marqeta
+https://jobs.lever.co/chime
+https://jobs.lever.co/mercury
+https://jobs.lever.co/moderntreasury
+
+# ── BIG TECH ────────────────────────────────────────────────────────
+https://boards.greenhouse.io/dropbox
+https://boards.greenhouse.io/reddit
+https://jobs.lever.co/notion
+https://jobs.lever.co/figma
+https://jobs.lever.co/linear
+
+# ── AI / ML ─────────────────────────────────────────────────────────
+https://boards.greenhouse.io/anthropic
+https://boards.greenhouse.io/openai
+https://jobs.lever.co/cohere
+https://jobs.lever.co/mistral
+https://boards.greenhouse.io/scale
+
+# ── CLOUD INFRASTRUCTURE ────────────────────────────────────────────
+https://boards.greenhouse.io/hashicorp
+https://boards.greenhouse.io/datadog
+https://jobs.lever.co/vercel
+https://jobs.lever.co/railway
+https://boards.greenhouse.io/planetscale
+
+# ── ENTERPRISE / SAAS ───────────────────────────────────────────────
+https://boards.greenhouse.io/hubspot
+https://boards.greenhouse.io/zendesk
+https://jobs.lever.co/airtable
+https://jobs.lever.co/retool
+https://boards.greenhouse.io/intercom
+
+# ── E-COMMERCE / MARKETPLACE ────────────────────────────────────────
+https://boards.greenhouse.io/shopify
+https://boards.greenhouse.io/faire
+https://jobs.lever.co/whatnot
+https://boards.greenhouse.io/poshmark
+
+# ── WORKDAY EXAMPLES ────────────────────────────────────────────────
+https://stripe.myworkdayjobs.com/en-US/stripe_jobs
+https://amazon.myworkdayjobs.com/en-US/amazon
+https://microsoft.myworkdayjobs.com/en-US/microsoft_careers

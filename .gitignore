@@ -1,0 +1,27 @@
+# Secrets — never commit real credentials
+.env
+.env.local
+.env.*.local
+secrets/
+*credentials*.json
+*-key.json
+*.pem
+
+# n8n local data
+.n8n/
+n8n_data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Node (if you add any scripts)
+node_modules/

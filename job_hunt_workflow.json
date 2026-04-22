@@ -1,0 +1,370 @@
+{
+  "id": "job-hunt-automation-001",
+  "name": "Daily Job Hunt Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "node-cron",
+      "name": "8 AM Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ─────────────────────────────────────────────────────────────────\n// ⚙️  EDIT ALL VALUES IN THIS NODE — nowhere else needed\n//\n// SECURITY: Never commit real keys. Use n8n environment variables\n// for deployment: set each key as N8N_VAR_<NAME> on your host,\n// then reference as $env.<NAME> instead of a hard-coded string.\n// ─────────────────────────────────────────────────────────────────\nconst config = {\n  // Google Docs — plain text resume\n  RESUME_DOC_ID: $env.RESUME_DOC_ID || 'YOUR_RESUME_DOC_ID',\n\n  // Google Docs — one career site URL per line\n  CAREER_SITES_DOC_ID: $env.CAREER_SITES_DOC_ID || 'YOUR_CAREER_SITES_DOC_ID',\n\n  // Google Sheets tracker\n  SPREADSHEET_ID: $env.SPREADSHEET_ID || 'YOUR_SPREADSHEET_ID',\n  SHEET_NAME: $env.SHEET_NAME || 'Jobs',\n\n  // Apify — LinkedIn Jobs Scraper\n  APIFY_TOKEN: $env.APIFY_TOKEN || 'YOUR_APIFY_TOKEN',\n  APIFY_ACTOR_ID: $env.APIFY_ACTOR_ID || 'YOUR_APIFY_ACTOR_ID',\n  MAX_LINKEDIN_RESULTS: parseInt($env.MAX_LINKEDIN_RESULTS || '50'),\n\n  // Anthropic Claude\n  ANTHROPIC_API_KEY: $env.ANTHROPIC_API_KEY || 'YOUR_ANTHROPIC_API_KEY',\n  AI_MODEL: $env.AI_MODEL || 'claude-haiku-4-5-20251001',\n\n  // LinkedIn search URL — build at linkedin.com/jobs/search\n  // Append &f_TPR=r86400 to limit to last 24h\n  LINKEDIN_SEARCH_URL: $env.LINKEDIN_SEARCH_URL || 'https://www.linkedin.com/jobs/search/?keywords=software+engineer&f_TPR=r86400'\n};\n\n// Validate required secrets are set\nconst missing = Object.entries(config)\n  .filter(([, v]) => typeof v === 'string' && v.startsWith('YOUR_'))\n  .map(([k]) => k);\n\nif (missing.length > 0) {\n  throw new Error(`Missing required config: ${missing.join(', ')}. Fill in the ⚙️ Config node or set environment variables.`);\n}\n\nreturn [{ json: config }];",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "node-config",
+      "name": "⚙️ Config – Edit Me",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ Config – Edit Me').first().json.RESUME_DOC_ID }}",
+          "mode": "id"
+        },
+        "simple": true
+      },
+      "id": "node-get-resume",
+      "name": "Get Resume Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [440, 180],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "google-docs-cred",
+          "name": "Google Docs OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ Config – Edit Me').first().json.CAREER_SITES_DOC_ID }}",
+          "mode": "id"
+        },
+        "simple": true
+      },
+      "id": "node-get-sites",
+      "name": "Get Career Sites Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [440, 420],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "google-docs-cred",
+          "name": "Google Docs OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ Config – Edit Me').first().json.SPREADSHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('⚙️ Config – Edit Me').first().json.SHEET_NAME }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "node-load-existing",
+      "name": "Load Existing Job IDs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [660, 300],
+      "continueOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-cred",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/{{ $('⚙️ Config – Edit Me').first().json.APIFY_ACTOR_ID }}/runs",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $('⚙️ Config – Edit Me').first().json.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"startUrls\": [{\"url\": \"{{ $('⚙️ Config – Edit Me').first().json.LINKEDIN_SEARCH_URL }}\"}],\n  \"maxItems\": {{ $('⚙️ Config – Edit Me').first().json.MAX_LINKEDIN_RESULTS }},\n  \"proxy\": {\"useApifyProxy\": true}\n}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "id": "node-start-apify",
+      "name": "Start Apify LinkedIn Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 300]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "minutes"
+      },
+      "id": "node-wait",
+      "name": "Wait 3 Min",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1100, 300],
+      "webhookId": "wait-webhook"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/datasets/{{ $('Start Apify LinkedIn Scraper').first().json.data.defaultDatasetId }}/items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $('⚙️ Config – Edit Me').first().json.APIFY_TOKEN }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 5000
+          }
+        }
+      },
+      "id": "node-fetch-linkedin",
+      "name": "Fetch LinkedIn Results",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize LinkedIn jobs from Apify into standard shape\nconst raw = $input.first().json;\nconst jobs = Array.isArray(raw) ? raw : [];\n\nreturn jobs.map(job => {\n  const jobId = 'linkedin_' + (job.id || job.jobId || Buffer.from((job.jobUrl || job.link || '')).toString('base64').slice(0, 16));\n  const postedDate = job.postedAt ? new Date(job.postedAt) : null;\n  const daysAgo = postedDate && !isNaN(postedDate) ? Math.floor((Date.now() - postedDate.getTime()) / 86400000) : null;\n\n  return {\n    json: {\n      jobId,\n      title: (job.title || job.jobTitle || '').trim(),\n      company: (job.company || job.companyName || '').trim(),\n      location: (job.location || '').trim(),\n      remote: (job.workType || '').toLowerCase().includes('remote') ? 'Yes' : 'No',\n      salary: (job.salary || job.salaryRange || '').trim(),\n      url: job.jobUrl || job.applyUrl || job.link || '',\n      description: (job.description || job.descriptionText || '').replace(/<[^>]*>/g, '').slice(0, 3000),\n      daysAgo,\n      source: 'LinkedIn'\n    }\n  };\n});",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "node-normalize-linkedin",
+      "name": "Normalize LinkedIn Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Crawl Greenhouse, Lever, and Workday career pages.\n// Failed sites are captured as error rows so they appear in the sheet.\nconst sitesText = $('Get Career Sites Doc').first().json.body || '';\nconst urls = sitesText\n  .split('\\n')\n  .map(l => l.trim())\n  .filter(l => l && !l.startsWith('#'));\n\nconst jobs = [];\n\nfor (const url of urls) {\n  try {\n    if (url.includes('greenhouse.io')) {\n      const company = url.split('greenhouse.io/')[1]?.split('/')[0];\n      if (!company) { jobs.push(_errorRow(url, 'Could not parse company from Greenhouse URL')); continue; }\n\n      const res = await this.helpers.httpRequest({\n        method: 'GET',\n        url: `https://boards-api.greenhouse.io/v1/boards/${company}/jobs?content=true`,\n        headers: { 'User-Agent': 'Mozilla/5.0' }\n      });\n      const data = JSON.parse(typeof res === 'string' ? res : JSON.stringify(res));\n      const jobList = data.jobs || [];\n      for (const j of jobList.slice(0, 20)) {\n        jobs.push({\n          jobId: `greenhouse_${j.id}`,\n          title: j.title || '',\n          company: company.charAt(0).toUpperCase() + company.slice(1),\n          location: j.location?.name || '',\n          remote: (j.location?.name || '').toLowerCase().includes('remote') ? 'Yes' : 'No',\n          salary: '',\n          url: j.absolute_url || '',\n          description: (j.content || '').replace(/<[^>]*>/g, '').slice(0, 3000),\n          daysAgo: null,\n          source: 'Greenhouse'\n        });\n      }\n\n    } else if (url.includes('lever.co')) {\n      const company = url.split('lever.co/')[1]?.split('/')[0];\n      if (!company) { jobs.push(_errorRow(url, 'Could not parse company from Lever URL')); continue; }\n\n      const res = await this.helpers.httpRequest({\n        method: 'GET',\n        url: `https://api.lever.co/v0/postings/${company}?mode=json`,\n        headers: { 'User-Agent': 'Mozilla/5.0' }\n      });\n      const data = JSON.parse(typeof res === 'string' ? res : JSON.stringify(res));\n      const jobList = Array.isArray(data) ? data : [];\n      for (const j of jobList.slice(0, 20)) {\n        jobs.push({\n          jobId: `lever_${j.id}`,\n          title: j.text || '',\n          company: company.charAt(0).toUpperCase() + company.slice(1),\n          location: j.categories?.location || '',\n          remote: (j.categories?.location || '').toLowerCase().includes('remote') ? 'Yes' : 'No',\n          salary: '',\n          url: j.hostedUrl || '',\n          description: (j.descriptionPlain || j.description || '').replace(/<[^>]*>/g, '').slice(0, 3000),\n          daysAgo: j.createdAt ? Math.floor((Date.now() - j.createdAt) / 86400000) : null,\n          source: 'Lever'\n        });\n      }\n\n    } else if (url.includes('myworkdayjobs.com')) {\n      const match = url.match(/https:\\/\\/([^.]+)\\.myworkdayjobs\\.com\\/[^/]+\\/([^/]+)/);\n      if (!match) { jobs.push(_errorRow(url, 'Workday URL did not match expected pattern: TENANT.myworkdayjobs.com/LANG/SITE')); continue; }\n\n      const [, tenant, jobSite] = match;\n      const res = await this.helpers.httpRequest({\n        method: 'POST',\n        url: `https://${tenant}.myworkdayjobs.com/wday/cxs/${tenant}/${jobSite}/jobs`,\n        headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },\n        body: JSON.stringify({ limit: 20, offset: 0, searchText: '', appliedFacets: {} })\n      });\n      const data = JSON.parse(typeof res === 'string' ? res : JSON.stringify(res));\n      for (const j of (data.jobPostings || [])) {\n        jobs.push({\n          jobId: `workday_${tenant}_${(j.title || '').replace(/\\s+/g, '_').slice(0, 40)}`,\n          title: j.title || '',\n          company: tenant.charAt(0).toUpperCase() + tenant.slice(1),\n          location: j.locationsText || '',\n          remote: (j.locationsText || '').toLowerCase().includes('remote') ? 'Yes' : 'No',\n          salary: '',\n          url: `https://${tenant}.myworkdayjobs.com${j.externalPath || ''}`,\n          description: j.title || '',\n          daysAgo: null,\n          source: 'Workday'\n        });\n      }\n\n    } else {\n      jobs.push({\n        jobId: `manual_${Buffer.from(url).toString('base64').slice(0, 16)}`,\n        title: 'Manual Review Required',\n        company: url,\n        location: '', remote: 'Unknown', salary: '',\n        url, description: '', daysAgo: null,\n        source: 'Other (Manual Review)'\n      });\n    }\n\n  } catch (err) {\n    jobs.push(_errorRow(url, err.message));\n  }\n}\n\nfunction _errorRow(url, reason) {\n  return {\n    jobId: `error_${Buffer.from(url).toString('base64').slice(0, 16)}`,\n    title: `CRAWL ERROR`,\n    company: url,\n    location: '', remote: 'Unknown', salary: '',\n    url, description: `Crawl failed: ${reason}`, daysAgo: null,\n    source: 'Error'\n  };\n}\n\nreturn jobs.map(j => ({ json: j }));",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "node-crawl-sites",
+      "name": "Crawl Career Sites",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 480]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {
+          "includeUnpaired": true
+        }
+      },
+      "id": "node-merge",
+      "name": "Merge All Jobs",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1760, 380]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deduplicate against existing jobs in Google Sheets.\n// continueOnFail on the read node means .all() may return error items — guard for both.\nlet existingIds = new Set();\ntry {\n  const existingRows = $('Load Existing Job IDs').all() || [];\n  existingIds = new Set(\n    existingRows\n      .map(r => r.json?.['Job ID'])\n      .filter(Boolean)\n  );\n} catch (_) {\n  // Sheet was empty or unreadable — treat all jobs as new\n}\n\nconst allJobs = $input.all().map(item => item.json).filter(j => j && j.jobId);\nconst newJobs = allJobs.filter(j => !existingIds.has(j.jobId));\n\nif (newJobs.length === 0) {\n  return [{ json: { __noNewJobs: true } }];\n}\n\nreturn newJobs.map(j => ({ json: j }));",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "node-dedup",
+      "name": "Filter New Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1980, 380]
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($input.first().json.__noNewJobs) return [];\n\nconst config = $('⚙️ Config – Edit Me').first().json;\nconst resumeText = ($('Get Resume Doc').first().json.body || '').slice(0, 4000);\nconst jobs = $input.all().map(i => i.json);\nconst results = [];\n\nfor (const job of jobs) {\n  // Skip error rows from the crawl — write them through with score 0\n  if (job.source === 'Error') {\n    results.push({ json: { ...job, matchScore: 0, matchSummary: job.description, sponsorsVisa: 'Unknown' } });\n    continue;\n  }\n\n  await new Promise(resolve => setTimeout(resolve, 300));\n\n  const prompt = `You are an expert recruiter and resume analyst.\n\nRESUME:\n${resumeText}\n\nJOB TITLE: ${job.title}\nCOMPANY: ${job.company}\nJOB DESCRIPTION:\n${(job.description || '').slice(0, 2000)}\n\nRespond ONLY with a valid JSON object (no markdown, no code fences, no explanation):\n{\"matchScore\":<integer 1-10>,\"matchSummary\":\"<2-3 sentences on fit and key gaps>\",\"sponsorsVisa\":\"<Yes|No|Unknown>\"}`;\n\n  let scored;\n  try {\n    const response = await this.helpers.httpRequest({\n      method: 'POST',\n      url: 'https://api.anthropic.com/v1/messages',\n      headers: {\n        'x-api-key': config.ANTHROPIC_API_KEY,\n        'anthropic-version': '2023-06-01',\n        'content-type': 'application/json'\n      },\n      body: JSON.stringify({\n        model: config.AI_MODEL,\n        max_tokens: 300,\n        messages: [{ role: 'user', content: prompt }]\n      })\n    });\n    const raw = JSON.parse(typeof response === 'string' ? response : JSON.stringify(response));\n\n    // Surface API-level errors (401 bad key, 429 rate limit, 529 overload)\n    if (raw.error) {\n      throw new Error(`Anthropic API error ${raw.error.type}: ${raw.error.message}`);\n    }\n\n    const text = (raw.content?.[0]?.text || '{}').trim();\n    // Strip accidental markdown fences before parsing\n    const clean = text.replace(/^```[\\w]*\\n?|```$/g, '').trim();\n    scored = JSON.parse(clean);\n\n    if (typeof scored.matchScore !== 'number' || scored.matchScore < 1 || scored.matchScore > 10) {\n      throw new Error('matchScore out of range: ' + scored.matchScore);\n    }\n  } catch (err) {\n    scored = {\n      matchScore: -1,\n      matchSummary: `AI scoring failed: ${err.message}`,\n      sponsorsVisa: 'Unknown'\n    };\n  }\n\n  results.push({\n    json: {\n      ...job,\n      matchScore: scored.matchScore ?? -1,\n      matchSummary: scored.matchSummary ?? '',\n      sponsorsVisa: scored.sponsorsVisa ?? 'Unknown'\n    }\n  });\n}\n\nreturn results;",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "node-claude",
+      "name": "Score Jobs with Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200, 380]
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($input.first()?.json?.__noNewJobs) return [];\n\nconst today = new Date().toISOString().split('T')[0];\n\nreturn $input.all().map(item => {\n  const j = item.json;\n  const score = j.matchScore === -1 ? 'ERROR' : String(j.matchScore ?? '');\n  return {\n    json: {\n      'Job ID': j.jobId,\n      'Job Title': j.title,\n      'Company': j.company,\n      'Location': j.location,\n      'Remote': j.remote,\n      'Salary Range': j.salary || '',\n      'Application URL': j.url,\n      'Date Found': today,\n      'Days Since Posted': j.daysAgo != null ? String(j.daysAgo) : '',\n      'Sponsors Visa': j.sponsorsVisa || 'Unknown',\n      'Match Score': score,\n      'Match Summary': j.matchSummary || '',\n      'Source': j.source,\n      'Status': j.source === 'Error' ? 'CRAWL_ERROR' : 'New'\n    }\n  };\n});",
+        "mode": "runOnceForAllItems"
+      },
+      "id": "node-format-rows",
+      "name": "Format Sheet Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2420, 380]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ Config – Edit Me').first().json.SPREADSHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('⚙️ Config – Edit Me').first().json.SHEET_NAME }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "valueInputMode": "USER_ENTERED"
+        }
+      },
+      "id": "node-save-sheet",
+      "name": "Save Jobs to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [2640, 380],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-cred",
+          "name": "Google Sheets OAuth2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "8 AM Daily Trigger": {
+      "main": [
+        [{ "node": "⚙️ Config – Edit Me", "type": "main", "index": 0 }]
+      ]
+    },
+    "⚙️ Config – Edit Me": {
+      "main": [
+        [
+          { "node": "Get Resume Doc", "type": "main", "index": 0 },
+          { "node": "Get Career Sites Doc", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Get Resume Doc": {
+      "main": [
+        [{ "node": "Load Existing Job IDs", "type": "main", "index": 0 }]
+      ]
+    },
+    "Get Career Sites Doc": {
+      "main": [
+        [{ "node": "Load Existing Job IDs", "type": "main", "index": 0 }]
+      ]
+    },
+    "Load Existing Job IDs": {
+      "main": [
+        [{ "node": "Start Apify LinkedIn Scraper", "type": "main", "index": 0 }]
+      ]
+    },
+    "Start Apify LinkedIn Scraper": {
+      "main": [
+        [{ "node": "Wait 3 Min", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait 3 Min": {
+      "main": [
+        [{ "node": "Fetch LinkedIn Results", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch LinkedIn Results": {
+      "main": [
+        [{ "node": "Normalize LinkedIn Jobs", "type": "main", "index": 0 }]
+      ]
+    },
+    "Normalize LinkedIn Jobs": {
+      "main": [
+        [{ "node": "Merge All Jobs", "type": "main", "index": 0 }]
+      ]
+    },
+    "Crawl Career Sites": {
+      "main": [
+        [{ "node": "Merge All Jobs", "type": "main", "index": 1 }]
+      ]
+    },
+    "Merge All Jobs": {
+      "main": [
+        [{ "node": "Filter New Jobs", "type": "main", "index": 0 }]
+      ]
+    },
+    "Filter New Jobs": {
+      "main": [
+        [{ "node": "Score Jobs with Claude", "type": "main", "index": 0 }]
+      ]
+    },
+    "Score Jobs with Claude": {
+      "main": [
+        [{ "node": "Format Sheet Rows", "type": "main", "index": 0 }]
+      ]
+    },
+    "Format Sheet Rows": {
+      "main": [
+        [{ "node": "Save Jobs to Sheet", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [],
+  "meta": {
+    "instanceId": ""
+  }
+}
